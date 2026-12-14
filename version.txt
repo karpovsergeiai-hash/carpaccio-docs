@@ -1,0 +1,10 @@
+VSVersionInfo(
+ ffi=FixedFileInfo(filevers=(1,1,0,0),prodvers=(1,1,0,0),mask=0x3f,flags=0,OS=0x40004,fileType=1,subtype=0,date=(0,0)),
+ kids=[StringFileInfo([StringTable('041904B0',[
+    StringStruct('FileDescription','Carpaccio Docs — подготовка документов'),
+    StringStruct('FileVersion','1.1.0'),
+    StringStruct('InternalName','CarpaccioDocs'),
+    StringStruct('OriginalFilename','Carpaccio Docs.exe'),
+    StringStruct('ProductName','Carpaccio Docs'),
+    StringStruct('ProductVersion','1.1.0')])]),
+    VarFileInfo([VarStruct('Translation',[1049,1200])])])

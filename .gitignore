@@ -1,0 +1,14 @@
+/backup/
+/checks/
+/build/
+/dist/
+/release/
+/preview.py
+/legacy_check.py
+/build.ps1
+*.spec
+*.pyc
+__pycache__/
+.venv/
+.DS_Store
+.env
