@@ -44,6 +44,8 @@ stage = dist/('package-'+target)
 stage.mkdir(exist_ok=True)
 (stage/'licenses').mkdir(exist_ok=True)
 shutil.copy2(ROOT/'tessdata'/'LICENSE',stage/'licenses'/'tessdata_fast.txt')
+(stage/'assets').mkdir(exist_ok=True)
+shutil.copy2(ROOT/'assets'/'preview.png',stage/'assets'/'preview.png')
 for name in ['LICENSE','README.md','NOTICE.md','requirements.txt']:
     shutil.copy2(ROOT/name,stage/name)
 for name in ('PyQt6','PyQt6-Qt6','PyQt6-sip','openpyxl','et_xmlfile','python-docx',
@@ -69,5 +71,9 @@ else:
             for path in folder.rglob('*'):
                 if path.is_file():
                     z.write(path,path.relative_to(app.parent if folder==app else stage))
+with zipfile.ZipFile(archive) as package:
+    for path in ('README.md', 'NOTICE.md', 'assets/preview.png', 'licenses/tessdata_fast.txt'):
+        if package.read(path) != (stage/path).read_bytes():
+            raise RuntimeError(f'Incorrect documentation in archive: {path}')
 with archive.open('rb') as src:
     print(archive.name,hashlib.file_digest(src,'sha256').hexdigest())
