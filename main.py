@@ -469,13 +469,19 @@ def application():
 
 
 if __name__ == '__main__':
+    inputs = [Path(arg).absolute() for arg in sys.argv[1:]]
+    # Tesseract on Windows opens model paths through narrow-character APIs.
+    # Set the base once, before creating Qt or workers, for non-ASCII installs.
+    base = Path(__file__).resolve().parent
+    if os.name == 'nt' and not str(base).isascii():
+        os.chdir(base)
     app = application()
     if sys.argv[1:] == ['--self-test']:
         from smoke import check
         check(app, Window)
         sys.exit(0)
     window = Window()
-    if sys.argv[1:]:
-        window.add_files(sys.argv[1:])
+    if inputs:
+        window.add_files(inputs)
     window.show()
     sys.exit(app.exec())

@@ -28,11 +28,12 @@ for name in 'numpy torch pandas scipy matplotlib IPython tkinter PySide6 pytest 
 if MAC:
     args.extend(['--osx-bundle-identifier','io.github.karpovsergeiai-hash.carpaccio-docs'])
 else:
-    args.extend(['--version-file','version.txt'])
+    # Exercise OCR from a non-ASCII installation path during every Windows build.
+    args.extend(['--version-file','version.txt', '--distpath', 'dist/Проверка'])
 subprocess.run(args+['main.py'],check=True)
 
 dist = ROOT/'dist'
-app = dist/(APP+'.app' if MAC else APP)
+app = dist/(APP+'.app') if MAC else dist/'Проверка'/APP
 exe = app/'Contents'/'MacOS'/APP if MAC else app/(APP+'.exe')
 env = dict(os.environ, QT_QPA_PLATFORM='offscreen')
 subprocess.run([str(exe), '--self-test'], timeout=90, env=env, check=True)
@@ -67,6 +68,6 @@ else:
         for folder in (app,stage):
             for path in folder.rglob('*'):
                 if path.is_file():
-                    z.write(path,path.relative_to(dist if folder==app else stage))
+                    z.write(path,path.relative_to(app.parent if folder==app else stage))
 with archive.open('rb') as src:
     print(archive.name,hashlib.file_digest(src,'sha256').hexdigest())

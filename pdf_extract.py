@@ -4,6 +4,7 @@ from pathlib import Path
 from math import sqrt
 
 import pymupdf
+import os
 
 TESSDATA = Path(__file__).resolve().parent / 'tessdata'
 LANGUAGES = 'rus+eng'
@@ -36,8 +37,11 @@ def _recognize(page, native):
         raise ValueError('Слишком большой размер страницы для OCR.')
     # Partial OCR removes the legible digital spans before rendering and restores
     # them in the text page, so a digital header is not transcribed twice.
+    models = TESSDATA
+    if os.name == 'nt' and not str(models).isascii() and models.parent == Path.cwd():
+        models = Path(models.name)
     layer = page.get_textpage_ocr(language=LANGUAGES, dpi=dpi,
-                                  tessdata=str(TESSDATA), full=not native.strip())
+                                  tessdata=str(models), full=not native.strip())
     return page.get_text(textpage=layer, sort=True).strip()
 
 
