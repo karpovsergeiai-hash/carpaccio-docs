@@ -4,6 +4,9 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError
+from unittest.mock import patch
+from smoke import scan_image
 
 import openpyxl
 import pymupdf
@@ -165,6 +168,74 @@ class Regression(unittest.TestCase):
         self.assertEqual([r[-2:] for r in rows(result.paths[1])[1:]],[['Иван','Вопрос'],['Иван','Ответ']])
 
     def test_pdf_scan(self):
+        f=self.root/'Скан.pdf'
+        with pymupdf.open() as pdf:
+            page=pdf.new_page(width=460,height=200)
+            page.insert_image(page.rect,pixmap=scan_image())
+            self.assertFalse(page.get_text().strip())
+            pdf.save(f)
+        original=f.read_bytes()
+        r=convert(f,self.out)
+        self.assertEqual(r.ocr_pages,1)
+        self.assertEqual(r.warnings,[])
+        self.assertEqual([p.suffix for p in r.paths],['.txt'])
+        self.assertEqual(read(r.paths[0]).split(), 'Проверка документов Invoice number 12345'.split())
+        self.assertEqual(f.read_bytes(),original)
+
+    def test_pdf_mixed(self):
+        f=self.root/'mixed.pdf'
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((35,35),'First page 0022')
+            page=pdf.new_page(width=460,height=270)
+            page.insert_text((25,29),'Header A900',fontsize=18)
+            page.insert_image(pymupdf.Rect(0,40,460,240),pixmap=scan_image())
+            pdf.new_page().insert_text((35,35),'Last page')
+            pdf.save(f)
+        events=[]
+        r=convert(f,self.out,progress=lambda *args:events.append(args))
+        self.assertEqual(events,[(1,3,False),(2,3,True),(3,3,False)])
+        t=' '.join(read(r.paths[0]).split())
+        self.assertEqual(t,'First page 0022 Header A900 Проверка документов Invoice number 12345 Last page')
+        self.assertEqual(r.ocr_pages,1)
+        self.assertFalse(r.warnings)
+
+    def test_pdf_existing_ocr_layer(self):
+        f=self.root/'searchable.pdf'
+        with pymupdf.open() as pdf:
+            page=pdf.new_page(width=460,height=200)
+            page.insert_image(page.rect,pixmap=scan_image())
+            page.insert_text((35,100),'Invoice number 12345',render_mode=3)
+            pdf.save(f)
+        with patch('pdf_extract._recognize') as ocr:
+            r=convert(f,self.out)
+            ocr.assert_not_called()
+        self.assertEqual(read(r.paths[0]).strip(),'Invoice number 12345')
+        self.assertEqual(r.ocr_pages,0)
+
+    def test_pdf_ocr_error(self):
+        f=self.root/'partial.pdf'
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((35,35),'Keep me')
+            pdf.new_page()
+            pdf.save(f)
+        with patch('pdf_extract._recognize',side_effect=RuntimeError('test failure')):
+            r=convert(f,self.out)
+        self.assertIn('Keep me',read(r.paths[0]))
+        self.assertIn('2',r.warnings[0])
+
+    def test_pdf_cancel(self):
+        f=self.root/'long.pdf'
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text((35,35),'Keep me')
+            pdf.new_page()
+            pdf.save(f)
+        events=[]
+        with self.assertRaises(CancelledError):
+            convert(f,self.out,progress=lambda *args:events.append(args),cancelled=lambda:bool(events))
+        self.assertEqual(len(events),1)
+        self.assertFalse(list(self.out.iterdir()))
+
+    def test_pdf_blank(self):
         f=self.root/'scan.pdf'
         with pymupdf.open() as pdf:
             pdf.new_page()

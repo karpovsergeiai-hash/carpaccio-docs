@@ -22,6 +22,7 @@ args = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--onedir', '--windo
         '--name', APP, '--icon', 'assets/docs.icns' if MAC else 'assets/docs.ico']
 for file in ['docs.ico','folder.ico','docs.png']:
     args.extend(['--add-data',f'assets/{file}:assets'])
+args.extend(['--add-data', 'tessdata:tessdata'])
 for name in 'numpy torch pandas scipy matplotlib IPython tkinter PySide6 pytest sphinx PIL jupyter notebook'.split():
     args.extend(['--exclude-module', name])
 if MAC:
@@ -40,6 +41,8 @@ print('Packaged application test passed.',flush=True)
 # Keep license notices alongside the app without modifying the macOS bundle.
 stage = dist/('package-'+target)
 stage.mkdir(exist_ok=True)
+(stage/'licenses').mkdir(exist_ok=True)
+shutil.copy2(ROOT/'tessdata'/'LICENSE',stage/'licenses'/'tessdata_fast.txt')
 for name in ['LICENSE','README.md','NOTICE.md','requirements.txt']:
     shutil.copy2(ROOT/name,stage/name)
 for name in ('PyQt6','PyQt6-Qt6','PyQt6-sip','openpyxl','et_xmlfile','python-docx',

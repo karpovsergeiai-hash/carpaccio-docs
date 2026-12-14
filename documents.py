@@ -54,22 +54,14 @@ def word_text(path):
     return '\n'.join(blocks(Document(path)))
 
 
-def extract_text(path, compact, warnings):
+def extract_text(path, compact, warnings, progress=None, cancelled=None):
     ext = path.suffix.lower()
+    recognized = 0
     if ext == '.docx':
         text = word_text(path)
     elif ext == '.pdf':
-        import pymupdf
-        with pymupdf.open(path) as doc:
-            if doc.needs_pass:
-                raise ValueError('PDF защищён паролем. Сначала снимите защиту.')
-            pages = [page.get_text(sort=True) for page in doc]
-            empty = sum(not p.strip() for p in pages)
-            if empty == len(pages):
-                raise ValueError('В PDF нет текста. Для сканов требуется распознавание (OCR).')
-            if empty:
-                warnings.append(f'Страниц без текста: {empty}. Сканы не распознаны.')
-            text = '\n\n'.join(pages)
+        from pdf_extract import read_pdf
+        text, recognized = read_pdf(path, warnings, progress, cancelled)
     elif ext in ('.html', '.htm'):
         text = html_text(path.read_bytes())
     else:
@@ -80,7 +72,7 @@ def extract_text(path, compact, warnings):
     if not text.strip():
         raise ValueError('Не найден текст для экспорта.')
     text = text.replace('\r\n', '\n').replace('\r', '\n')
-    return compact_lines(text) if compact else text
+    return (compact_lines(text) if compact else text), recognized
 
 
 def xml_table(root, csv_path, warnings):

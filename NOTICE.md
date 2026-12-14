@@ -9,3 +9,5 @@ Third-party components retain their own licenses. The distribution includes Pyth
 - [PyMuPDF](https://github.com/pymupdf/PyMuPDF) and [MuPDF](https://github.com/ArtifexSoftware/mupdf)
 - [Python sources](https://www.python.org/downloads/source/)
 - [Python package index](https://pypi.org/) for the versions listed in requirements.txt
+
+OCR uses [Tesseract](https://github.com/tesseract-ocr/tesseract) via MuPDF. Unmodified Russian and English language models are from [tessdata_fast, revision 8741641](https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd), distributed under the [Apache License 2.0](tessdata/LICENSE). A copy is also included in the release archives under licenses/tessdata_fast.txt.

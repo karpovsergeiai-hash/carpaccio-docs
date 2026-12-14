@@ -1,6 +1,7 @@
 import ctypes
 import os
 import sys
+from concurrent.futures import CancelledError
 from pathlib import Path
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QStandardPaths, QSettings, QUrl
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QDesktopServices, QPalette, QColor
@@ -96,6 +97,7 @@ QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}
 
 class Worker(QThread):
     started_file = pyqtSignal(int)
+    page_progress = pyqtSignal(int, int, int, bool)
     completed = pyqtSignal(int, object, str)
 
     def __init__(self, files, dest, compact):
@@ -108,7 +110,11 @@ class Worker(QThread):
                 break
             self.started_file.emit(i)
             try:
-                result = convert(path, self.dest, self.compact)
+                result = convert(path, self.dest, self.compact,
+                                 progress=lambda n, total, ocr: self.page_progress.emit(i, n, total, ocr),
+                                 cancelled=self.isInterruptionRequested)
+            except CancelledError:
+                break
             except Exception as exc:
                 self.completed.emit(i, None, str(exc) or type(exc).__name__)
             else:
@@ -370,7 +376,7 @@ class Window(QWidget):
             return
         self.set_busy(True)
         self.settings.setValue('compact',self.compact.isChecked())
-        self.progress.setRange(0,len(self.rows))
+        self.progress.setRange(0,1000*len(self.rows))
         self.progress.setValue(0)
         self.success = self.errors = self.warn = 0
         for row in self.rows:
@@ -379,6 +385,7 @@ class Window(QWidget):
         self.worker = Worker([r.path for r in self.rows],self.dest,
                              self.compact.isChecked())
         self.worker.started_file.connect(self.processing)
+        self.worker.page_progress.connect(self.page_progress)
         self.worker.completed.connect(self.completed)
         self.worker.finished.connect(self.finished)
         self.worker.start()
@@ -388,9 +395,17 @@ class Window(QWidget):
         self.rows[i].show_status('Обработка…',color=GOLD)
         self.info.setText(f'Обработка файла {i+1} из {len(self.rows)}')
 
+    def page_progress(self,i,n,total,ocr):
+        if not self.stop.isEnabled():
+            return
+        label = 'Распознавание' if ocr else 'Чтение PDF'
+        self.rows[i].show_status('OCR…' if ocr else 'Чтение…',color=GOLD)
+        self.info.setText(f'{label} · стр. {n} из {total}')
+        self.progress.setValue(i*1000 + (n-1)*1000//total)
+
     def completed(self,i,result,error):
         row = self.rows[i]
-        self.progress.setValue(i+1)
+        self.progress.setValue((i+1)*1000)
         if error:
             self.errors += 1
             row.show_status('Ошибка',error,'#ff9991')
@@ -398,6 +413,8 @@ class Window(QWidget):
         self.success += 1
         row.result = result
         files = ', '.join(p.name for p in result.paths)
+        if result.ocr_pages:
+            files += f'   ·   OCR: {result.ocr_pages} стр.'
         if result.warnings:
             self.warn += 1
             row.show_status('Проверьте',' '.join(result.warnings)+'  '+files,GOLD)
@@ -408,7 +425,7 @@ class Window(QWidget):
     def cancel(self):
         self.worker.requestInterruption()
         self.stop.setEnabled(False)
-        self.info.setText('Остановка после текущего файла…')
+        self.info.setText('Завершаю текущую операцию…')
 
     def finished(self):
         n = self.success + self.errors

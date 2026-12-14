@@ -18,6 +18,7 @@ FOLDER = 'Carpaccio Docs — Результаты'
 class Result:
     paths: list[Path]
     warnings: list[str]
+    ocr_pages: int = 0
 
 
 def publish(stage, output, stem):
@@ -48,7 +49,7 @@ def publish(stage, output, stem):
                 raise
 
 
-def convert(path, output, compact=False):
+def convert(path, output, compact=False, *, progress=None, cancelled=None):
     path, output = Path(path), Path(output)
     ext = path.suffix.lower()
     if ext not in SUPPORTED:
@@ -57,6 +58,7 @@ def convert(path, output, compact=False):
         raise ValueError('Исходный файл не найден.')
     output.mkdir(parents=True, exist_ok=True)
     warnings = []
+    recognized = 0
     with TemporaryDirectory(dir=output, prefix='.carpaccio-') as tmp:
         stage = Path(tmp)
         if ext == '.xml':
@@ -64,6 +66,6 @@ def convert(path, output, compact=False):
         elif ext in TABLES:
             convert_table(path, stage, warnings)
         else:
-            text = extract_text(path, compact, warnings)
+            text, recognized = extract_text(path, compact, warnings, progress, cancelled)
             (stage / 'file.txt').write_text(text, encoding='utf8')
-        return Result(publish(stage, output, path.stem), warnings)
+        return Result(publish(stage, output, path.stem), warnings, recognized)
